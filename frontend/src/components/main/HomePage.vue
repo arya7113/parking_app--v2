@@ -1,0 +1,20 @@
+<template>
+    <Navbar />
+    <div class="text-center">
+    <h1 class="display-4">Welcome to ParkEasy</h1>
+    <router-link to="/register" class="btn btn-dark btn-lg mx-2">Register</router-link>
+    <router-link to="/login" class="btn btn-outline-secondary btn-lg mx-2">Login</router-link>
+    </div>
+    
+  </template>
+  
+  <script>
+  import Navbar from '@/components/main/Navbar.vue';
+  
+  export default {
+    name: 'HomePage',
+    components: {
+      Navbar,
+    },
+  };
+  </script>

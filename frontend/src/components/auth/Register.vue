@@ -81,9 +81,9 @@ export default {
         }
 
         this.success = 'Registration successful! Redirecting...';
-        setTimeout(() => {
-          this.$router.push('/login');
-        }, 1000);
+      setTimeout(() => {
+        this.$router.push('');
+      }, 1000);
       } catch (error) {
         this.error = error.message;
       } finally {

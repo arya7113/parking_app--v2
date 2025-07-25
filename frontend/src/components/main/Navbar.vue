@@ -1,47 +1,53 @@
 <template>
   <nav class="navbar navbar-dark bg-dark px-3">
-    <router-link class="navbar-brand" to="/">ParkEasy</router-link>
+    <div class="container-fluid d-flex justify-content-between align-items-center">
+      <!-- Left: Logo -->
+      <router-link class="navbar-brand fw-bold" to="/">My Park Place</router-link>
 
-    <ul class="navbar-nav d-flex flex-row">
-      <li class="nav-item" v-if="!isLoggedIn">
-        <router-link to="/login" class="nav-link px-2">Login</router-link>
-      </li>
-      <li class="nav-item" v-if="!isLoggedIn">
-        <router-link to="/register" class="nav-link px-2">Register</router-link>
-      </li>
-      <li class="nav-item" v-if="isLoggedIn && role === 'admin'">
-        <router-link to="/admin/dashboard" class="nav-link px-2">Admin Dashboard</router-link>
-      </li>
-      <li class="nav-item" v-if="isLoggedIn && role === 'user'">
-        <router-link to="/user/dashboard" class="nav-link px-2">User Dashboard</router-link>
-      </li>
-      <li class="nav-item" v-if="isLoggedIn">
-        <button @click="logout" class="btn btn-sm btn-outline-light ms-2">Logout</button>
-      </li>
-    </ul>
+      <!-- Right: Nav Links -->
+      <div class="d-flex align-items-center gap-3">
+        <router-link v-if="!isLoggedIn" class="nav-link text-light" to="/login">Login</router-link>
+        <router-link v-if="!isLoggedIn" class="nav-link text-light" to="/register">Register</router-link>
+
+        <router-link v-if="isLoggedIn && userRole === 'user'" class="nav-link text-light" to="/user/dashboard">Dashboard</router-link>
+
+        <template v-if="isLoggedIn && userRole === 'admin'">
+          <router-link class="nav-link text-light" to="/admin">Dashboard</router-link>
+          <router-link class="nav-link text-light" to="/admin/users">Users</router-link>
+          <router-link class="nav-link text-light" to="/admin/summary">Summary</router-link>
+        </template>
+
+        <button v-if="isLoggedIn" class="btn btn-outline-light btn-sm" @click="logout">Logout</button>
+      </div>
+    </div>
   </nav>
 </template>
 
 
 <script>
 export default {
-  name: 'Navbar',
+  data() {
+    return {
+      userRole: null
+    }
+  },
   computed: {
     isLoggedIn() {
-      return !!localStorage.getItem('token');
-    },
-    role() {
-      return localStorage.getItem('role');
+      return !!localStorage.getItem("access_token");
     }
+  },
+  mounted() {
+    const user = JSON.parse(localStorage.getItem("user"));
+    this.userRole = user?.role || null;
   },
   methods: {
     logout() {
-      localStorage.removeItem('token');
-      localStorage.removeItem('role');
-      this.$router.push('/login');
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("user");
+      this.$router.push("/login");
     }
   }
-};
+}
 </script>
 
 <style scoped>

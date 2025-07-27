@@ -16,8 +16,7 @@
                 <div><strong>Customer ID:</strong> {{ spot.reservation.user_id }}</div>
                 <div><strong>Vehicle Number:</strong> {{ spot.reservation.vehicle_number }}</div>
                 <div><strong>Date/Time of Parking:</strong> {{ spot.reservation.parking_in_time }}</div>
-                <div><strong>Estimated Exit Time:</strong> {{ spot.reservation.parking_out_time }}</div>
-                <div><strong>Estimated Parking Cost:</strong> ₹{{ spot.reservation.total_amount }}</div>
+                <div><strong>Estimated Exit Time:</strong> To Be Determined</div>
                 <router-link to="/admin/dashboard" class="btn btn-secondary mt-3">Close</router-link>
             </div>
         </div>

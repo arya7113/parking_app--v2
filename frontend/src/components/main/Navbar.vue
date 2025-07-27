@@ -1,21 +1,13 @@
 <template>
-  <nav class="navbar navbar-dark bg-dark px-3">
+  <nav class="navbar navbar-dark custom-bg px-3">
     <div class="container-fluid d-flex justify-content-between align-items-center">
       <!-- Left: Logo -->
-      <router-link class="navbar-brand fw-bold" to="/">My Park Place</router-link>
+      <router-link class="navbar-brand fw-bold" to="/">ParkEasy</router-link>
 
       <!-- Right: Nav Links -->
       <div class="d-flex align-items-center gap-3">
         <router-link v-if="!isLoggedIn" class="nav-link text-light" to="/login">Login</router-link>
         <router-link v-if="!isLoggedIn" class="nav-link text-light" to="/register">Register</router-link>
-
-        <router-link v-if="isLoggedIn && userRole === 'user'" class="nav-link text-light" to="/user/dashboard">Dashboard</router-link>
-
-        <template v-if="isLoggedIn && userRole === 'admin'">
-          <router-link class="nav-link text-light" to="/admin">Dashboard</router-link>
-          <router-link class="nav-link text-light" to="/admin/users">Users</router-link>
-          <router-link class="nav-link text-light" to="/admin/summary">Summary</router-link>
-        </template>
 
         <button v-if="isLoggedIn" class="btn btn-outline-light btn-sm" @click="logout">Logout</button>
       </div>
@@ -23,17 +15,16 @@
   </nav>
 </template>
 
-
 <script>
 export default {
   data() {
     return {
       userRole: null
-    }
+    };
   },
   computed: {
     isLoggedIn() {
-      return !!localStorage.getItem("access_token");
+      return !!localStorage.getItem("token");
     }
   },
   mounted() {
@@ -42,12 +33,12 @@ export default {
   },
   methods: {
     logout() {
-      localStorage.removeItem("access_token");
+      localStorage.removeItem("token");
       localStorage.removeItem("user");
       this.$router.push("/login");
     }
   }
-}
+};
 </script>
 
 <style scoped>
@@ -60,7 +51,7 @@ export default {
 }
 .navbar-brand {
   font-size: 1.5rem;
-  font-weight: bold;      
+  font-weight: bold;
 }
 .nav-link {
   color: #fff;
@@ -73,5 +64,9 @@ export default {
 }
 .btn:hover {
   color: #ddd;
-}       
+}
+.custom-bg {
+  background-color: #0c0247; /* or any hex/rgb/rgba color */
+}
+
 </style>

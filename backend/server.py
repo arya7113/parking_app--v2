@@ -30,7 +30,7 @@ def initialize_db():
 from app.endpoints.home import *
 from app.endpoints.auth import *
 from app.endpoints.admin import *
-# from app.endpoints.user import *    
+from app.endpoints.user import *    
 
 
 if __name__ == '__main__':

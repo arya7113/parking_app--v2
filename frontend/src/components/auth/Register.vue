@@ -1,5 +1,4 @@
 <template>
-    <Navbar />
     <div class="fullscreen-wrapper">
       <div class="register-container">
         <h2>Register</h2>
@@ -14,7 +13,7 @@
                 :id="key"
               />
           </div>
-          <button type="submit" class="btn btn-dark w-100" :disabled="loading">
+          <button type="submit" class="btn btn-custom w-100" :disabled="loading">
             {{ loading ? 'Registering...' : 'Register' }}
           </button>
           </form>
@@ -82,7 +81,7 @@ export default {
 
         this.success = 'Registration successful! Redirecting...';
       setTimeout(() => {
-        this.$router.push('');
+        this.$router.push('/login');
       }, 1000);
       } catch (error) {
         this.error = error.message;
@@ -115,5 +114,9 @@ export default {
   border: 1px solid #ddd;
   border-radius: 10px;
   background-color: #fff;
+}
+.btn-custom {
+  background-color: #0c0247;
+  color: #fff;
 }
 </style>

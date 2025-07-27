@@ -204,6 +204,7 @@ def delete_spot(spot_id):
         
         if lot.total_spots > 0:
             lot.total_spots -= 1
+            lot.available_spots -= 1
 
         db.session.delete(spot)
         db.session.commit()
@@ -216,5 +217,24 @@ def delete_spot(spot_id):
 @role_required('admin')
 def get_users():
     users = User.query.filter_by(role='user').all()
-    data = [user.dict() for user in users]
+    data = []
+
+    for user in users:
+        # Get current active reservation (if any)
+        reservation = Reservation.query.filter_by(user_id=user.id, status='active').first()
+        current_spots = []
+        
+        if reservation and reservation.spot:
+            spot = reservation.spot
+            current_spots.append(f"Lot ID:{spot.lot_id};Spot ID:{spot.id}")  # or use something more user-friendly like location name + spot id
+
+        data.append({
+            'id': user.id,
+            'username': user.username,
+            'email': user.email,
+            'address': user.address,
+            'pin_code': user.pin_code,
+            'spots': current_spots
+        })
+
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS

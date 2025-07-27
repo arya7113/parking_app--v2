@@ -1,8 +1,8 @@
 <template>
     <Navbar />
     <div class="text-center">
-    <h1 class="display-4">Welcome to ParkEasy</h1>
-    <router-link to="/register" class="btn btn-dark btn-lg mx-2">Register</router-link>
+    <h1 class="display-4">Welcome to Easy Peasy ParkEasy</h1>
+    <router-link to="/register" class="btn btn-custom btn-lg mx-2">Register</router-link>
     <router-link to="/login" class="btn btn-outline-secondary btn-lg mx-2">Login</router-link>
     </div>
     
@@ -19,6 +19,9 @@
   };
   </script>
 
-  <style>
-  
+<style>
+  .btn-custom {
+    background-color: #0c0247;
+    color: #fff;
+  }
 </style>

@@ -1,6 +1,5 @@
 
 <template>
-  <Navbar /> 
   <div class="login-container">
     <h2>Login</h2>
     <form @submit.prevent="handleLogin">
@@ -14,7 +13,7 @@
         <input type="password" v-model="password" class="form-control" required />
       </div>
 
-      <button type="submit" class="btn btn-dark w-100" :disabled="loading">
+      <button type="submit" class="btn btn-custom w-100" :disabled="loading">
         {{ loading ? 'Logging in...' : 'Login' }}
       </button>
       <p class="mt-3">
@@ -131,5 +130,9 @@ export default {
 }
 .login-container a:hover {
   text-decoration: underline;
-}   
+}
+.btn-custom {
+  background-color: #0c0247;
+  color: #fff;
+}
 </style>

@@ -33,7 +33,7 @@ def register():
             address=data['address'],
             pin_code=data['pin_code'],
             role=data.get('role', 'user'),
-            created_at=datetime.utcnow()
+            created_at=datetime.now()
         )
 
         db.session.add(user)

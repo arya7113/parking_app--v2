@@ -2,6 +2,7 @@ from flask import current_app as app, jsonify, request, abort
 from app.models.model import *
 from app.utils.api_response import ApiResponse
 from app.dal.access import *
+from app.utils.cacheInit import *
 
 @app.route('/api/admin/create_lot', methods=['POST'])
 @role_required('admin')
@@ -34,6 +35,7 @@ def create_lot():
         
         db.session.add(new_lot)
         db.session.commit()
+        cache.clear()
 
         for i in range(1, total_spots + 1):
             spot = Parking_Spot(
@@ -44,6 +46,7 @@ def create_lot():
             db.session.add(spot)
 
         db.session.commit()
+        cache.clear()
 
         return jsonify(ApiResponse.success(message='Parking lot created successfully').to_dict()), ApiResponse.STATUS_SUCCESS
     except Exception as e:
@@ -53,6 +56,7 @@ def create_lot():
 
 @app.route('/api/admin/lots', methods=['GET'])
 @role_required('admin')
+@cache.cached(timeout=300)
 def get_all_lots():
     lots = Parking_Lots.query.all()
     result = []
@@ -127,6 +131,7 @@ def edit_lot(lot_id):
         lot.available_spots = Parking_Spot.query.filter_by(lot_id=lot.id, status='available').count()
 
         db.session.commit()
+        cache.clear()
         return jsonify(ApiResponse.success("Parking lot updated successfully.").to_dict()), ApiResponse.STATUS_SUCCESS
 
     except Exception as e:
@@ -137,6 +142,7 @@ def edit_lot(lot_id):
     
 @app.route('/api/admin/get_lot/<int:lot_id>', methods=['GET'])
 @role_required('admin')
+@cache.cached(timeout=300)
 def get_lot_by_id(lot_id):
     lot = Parking_Lots.query.get_or_404(lot_id)
     lot_data = {
@@ -163,12 +169,14 @@ def delete_lot(lot_id):
     Parking_Spot.query.filter_by(lot_id=lot_id).delete()
     db.session.delete(lot)
     db.session.commit()
+    cache.clear()
     
     return jsonify(ApiResponse.success(message='Parking lot deleted successfully').to_dict()), ApiResponse.STATUS_SUCCESS
 
 
 @app.route('/api/admin/view_spot/<int:spot_id>', methods=['GET'])
 @role_required('admin')
+@cache.cached(timeout=300)
 def view_spot(spot_id):
     spot = Parking_Spot.query.get_or_404(spot_id)
     result = {
@@ -208,6 +216,7 @@ def delete_spot(spot_id):
 
         db.session.delete(spot)
         db.session.commit()
+        cache.clear()
         return jsonify(ApiResponse.success(message='Spot deleted successfully').to_dict()), ApiResponse.STATUS_SUCCESS
     
     else:
@@ -215,6 +224,7 @@ def delete_spot(spot_id):
 
 @app.route('/api/admin/get_users', methods=['GET'])
 @role_required('admin')
+@cache.cached(timeout=300)
 def get_users():
     users = User.query.filter_by(role='user').all()
     data = []
@@ -238,3 +248,199 @@ def get_users():
         })
 
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
+
+
+
+#================================================CSV EXPORT=================================================
+from app.endpoints.jobs.tasks import generate_csv
+from celery.result import AsyncResult
+from flask import send_file
+
+@app.route('/api/admin/getUserInit', methods=['GET'])
+@role_required('admin')
+def get_user_init():
+    task = generate_csv.delay()
+    return jsonify({
+        'taskId': task.id
+    }), 202
+
+@app.route('/api/admin/downloadUsers', methods=['GET'])
+def download_users_export():
+    task_id = request.args.get('taskId')
+    print(f"Task ID: {task_id}")
+    task = AsyncResult(task_id)
+
+    if task.ready():
+        return send_file(task.result ) ,200
+    return jsonify({'error': 'File not found'}), 404
+
+
+
+
+# ================================================JOB TASKS=================================================
+
+
+#======================================= EOD
+from .jobs.mailConfig import send_message
+from celery import shared_task
+from sqlalchemy import func, and_
+from collections import Counter
+
+@shared_task(ignore_result=False, bind=True)
+def daily_reminder(self, *args, **kwargs):
+    try:
+        # Check if there are any available parking spots and get available lots info
+        available_lots = (
+            Parking_Lots.query
+            .filter(
+                Parking_Lots.available_spots > 0,
+                Parking_Lots.is_active == True
+            )
+            .all()
+        )
+        if not available_lots:
+            return {
+                'success': True,
+                'data': [],
+                'message': 'No available parking spots found'
+            }
+
+        # Calculate total available spots
+        total_available_spots = sum(lot.available_spots for lot in available_lots)
+
+        # Find users who have no reservations
+        users_with_reservations = db.session.query(Reservation.user_id).distinct().subquery()
+
+        users_without_reservations = (
+            User.query
+            .filter(User.role == 'user')
+            .filter(~User.id.in_(users_with_reservations))
+            .all()
+        )
+
+        # Convert to list of dictionaries and send emails
+        users_data = []
+        subject = "Daily Parking Reminder - Available Spots!"
+
+        for user in users_without_reservations:
+            data = {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'name': user.name,
+                'phone_number': user.phone_number,
+                'address': user.address,
+                'pin_code': user.pin_code
+            }
+
+            # Create email content with available slots info
+            email_address = f'{name_to_email(user.name)}@parkeasy.com'
+            content_body = f"""Hello {user.name}, this is your daily reminder to make a reservation.
+            Current Available Parking:
+            - Total Available Spots: {total_available_spots}
+            - Number of Active Lots: {len(available_lots)}
+
+            Available Locations:
+            """
+
+            for lot in available_lots:
+                content_body += f"• {lot.location_name} ({lot.address}): {lot.available_spots} spots available at ₹{lot.price_per_hour}/hour\n"
+
+            content_body += "\nBook your spot today to secure your parking!"
+
+            send_message(
+                to=email_address,
+                subject=subject,
+                content_body=content_body
+            )
+            users_data.append(data)
+
+        return  None
+    except Exception as e:
+        return {
+            'success': False,
+            'error': f'Error getting users: {str(e)}',
+            'data': []
+        }
+
+# ==================================================Monthly Performance Report
+@shared_task(ignore_result=False, bind=True)
+def monthly_performance_report(self, subject):
+    try:
+        from datetime import datetime
+        from collections import Counter
+
+        now = datetime.now()
+        month = now.month
+        year = now.year
+
+        users = User.query.filter(User.role == 'user').all()
+        reports = []
+
+        for user in users:
+            # Get user's monthly reservations
+            reservations = Reservation.query.filter(
+                Reservation.user_id == user.id,
+                db.extract('month', Reservation.parking_in_time) == month,
+                db.extract('year', Reservation.parking_in_time) == year
+            ).all()
+
+            total_spots_booked = len(reservations)
+            total_amount_spent = sum(res.total_amount for res in reservations) if reservations else 0.0
+
+            # Calculate most used parking lot if any
+            lot_usage = Counter()
+            for res in reservations:
+                if res.spot and res.spot.parking_lot:
+                    lot_usage[res.spot.parking_lot.location_name] += 1
+
+            most_used_lot = lot_usage.most_common(1)[0][0] if lot_usage else 'N/A'
+
+            user_report = {
+                'user_id': user.id,
+                'username': user.username,
+                'total_spots_booked': total_spots_booked,
+                'total_amount_spent': round(total_amount_spent, 2),
+                'most_used_parking_lot': most_used_lot
+            }
+            content_body = f"""
+            <html>
+            <body>
+            <h2>Monthly Performance Report</h2>
+
+            <p>Dear {user.name},</p>
+
+            <p>Here's your monthly performance report:</p>
+            <ul>
+                <li>Total Spots Booked: {total_spots_booked}</li>
+                <li>Total Amount Spent: ₹{round(total_amount_spent, 2)}</li>
+                <li>Most Used Parking Lot: {most_used_lot}</li>
+            </ul>
+            <p>Thank you for using our service!</p>
+            </body>
+            </html>
+            """
+
+            email_address = f'{name_to_email(user.name)}@parkeasy.com'
+            send_message(
+                to=email_address,
+                subject=subject,
+                content_body=content_body
+            )
+            reports.append(user_report)
+
+        return None
+
+    except Exception as e:
+        return {
+            'success': False,
+            'message': str(e)
+        }
+
+import re
+
+def name_to_email(name):
+    if not name:
+        return ""
+    return re.sub(r'[^a-z0-9]+', '.', name.lower().strip()).strip('.')
+#=========================================================================

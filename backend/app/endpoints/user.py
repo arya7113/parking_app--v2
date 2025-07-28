@@ -4,9 +4,11 @@ from flask_jwt_extended import get_jwt_identity
 from app.models.model import *
 from app.utils.api_response import ApiResponse
 from app.dal.access import *
+from app.utils.cacheInit import *
 
 @app.route('/api/user/get_lots', methods=['GET'])
 @role_required('user')
+@cache.cached(timeout=300)
 def get_lots():
     lots = Parking_Lots.query.filter_by(is_active=True).all()
     data = [{
@@ -22,8 +24,9 @@ def get_lots():
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
 
-@app.route('/api/user/reservation', methods=['POST'])
+@app.route('/api/user/reservation', methods=['GET'])
 @role_required('user')
+@cache.cached(timeout=300)
 def user_reservation():
     username= get_jwt_identity()
     user_id = User.query.filter_by(username=username).first().id
@@ -88,11 +91,24 @@ def book_spot(lot_id):
 
     db.session.add_all([reservation, spot, lot])
     db.session.commit()
+    cache.clear()
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
+@app.route('/api/user/get_spots/<int:lot_id>', methods=['GET'])
+@role_required('user')
+@cache.cached(timeout=300)
+def get_spots(lot_id):
+    lot = Parking_Lots.query.get_or_404(lot_id)
+    data = [{
+        'id': spot.id,
+        'spot_number': spot.spot_number,
+        'status': spot.status
+    } for spot in lot.spots]
+    return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
 @app.route('/api/user/release_spot/<int:reservation_id>', methods=['GET'])
 @role_required('user')
+@cache.cached(timeout=300)
 def get_release_spot_info(reservation_id):
     reservation = Reservation.query.get_or_404(reservation_id)
 
@@ -133,5 +149,6 @@ def confirm_release_spot(reservation_id):
         lot.available_spots += 1
 
     db.session.commit()
+    cache.clear()
     return jsonify(ApiResponse.success(message="Spot released successfully!").to_dict()), ApiResponse.STATUS_SUCCESS    
     

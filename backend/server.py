@@ -4,6 +4,8 @@ from app.dal.access import jwt
 from app.models.model_func import create_Admin
 from app.config import LocalDevlopmentConfig
 from flask_cors import CORS
+from app.utils.cacheInit import *
+from app.endpoints.jobs.celeryInit import celery_init_app
 
 
 app = None
@@ -15,16 +17,32 @@ def create_app():
     db.init_app(app)
     jwt.init_app(app)
     CORS(app)
+    cache.init_app(app)
     app.app_context().push()
     return app
 
 
 app = create_app()
+celery_app = celery_init_app(app)
 
 def initialize_db():
     with app.app_context():
         db.create_all()
     db.session.commit()
+
+from celery.schedules import crontab
+@celery_app.on_after_configure.connect
+def celery_periodic_tasks(sender, **kwargs):
+    print("Setting up periodic tasks...")
+    sender.add_periodic_task(
+        crontab(hour=19, minute=52),
+        daily_reminder.s('Daily Reminder Email')
+    )
+
+    sender.add_periodic_task(
+        crontab(hour=19, minute=52,  day_of_month=28),
+        monthly_performance_report.s('Monthly Usage Report')
+    )
 
 
 from app.endpoints.home import *

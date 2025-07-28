@@ -100,7 +100,7 @@ export default {
         const token = localStorage.getItem("token");
 
         const [res1, res2] = await Promise.all([
-          axios.post(`${API_BASE_URL}/user/reservation`, {}, { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get(`${API_BASE_URL}/user/reservation`, { headers: { Authorization: `Bearer ${token}` } }),
           axios.get(`${API_BASE_URL}/user/get_lots`, { headers: { Authorization: `Bearer ${token}` } }),
         ]);
 

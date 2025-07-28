@@ -3,6 +3,16 @@
     <div class="container mt-4">
         <h3 class="text-center text-primary mb-5 fw-bold text-decoration-underline" style="font-size: 2rem;">Registered Users</h3>
         <div class="table-responsive border rounded p-3 shadow-sm" v-if ="users.length">
+            <div class="d-flex justify-content-end">
+                <button
+                    class="btn btn-success"
+                    @click="exportToCSV"
+                    :disabled="loading || submitting "
+                    title="Export all users to CSV"
+                >
+                    <i class="bi bi-download"></i>
+                </button>
+            </div>
             <table class="table table-striped table-bordered text-center align-middle">
                 <thead>
                     <tr>
@@ -74,6 +84,42 @@ export default {
                     alert('Error fetching users. Please check your connection or login again.');
                 }); 
         },
+        async exportToCSV() {
+            try {
+                const headers = {
+                    Authorization: 'Bearer ' + localStorage.getItem('token')
+                }
+
+                // Step 1: Start CSV export task
+                const getUserInit = await fetch(`${API_BASE_URL}/admin/getUserInit`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...headers
+                }
+                });
+
+                if (!getUserInit.ok) {
+                const errorData = await getUserInit.json();
+                throw new Error(errorData.error || 'Failed to start CSV export task.');
+                }
+
+                const { taskId } = await getUserInit.json();
+                console.log("taskId",taskId)
+                const result = setInterval(async ()=>{
+                    const downloadUrl = `${API_BASE_URL}/admin/dusersownloadUsers?taskId=${taskId}`;
+                    await fetch(downloadUrl)
+
+                    window.location.href =  `${API_BASE_URL}/admin/downloadUsers?taskId=${taskId}`;
+
+                    clearInterval(result);
+                },2000)
+            } catch (err) {
+                console.error('Export error:', err);
+                error.value = err.message || 'Export failed.';
+                setTimeout(() => { error.value = ''; }, 3000);
+            }
+        }
     },
 };
 </script>

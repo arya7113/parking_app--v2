@@ -275,10 +275,7 @@ def download_users_export():
     return jsonify({'error': 'File not found'}), 404
 
 
-
-
 # ================================================JOB TASKS=================================================
-
 
 #======================================= EOD
 from .jobs.mailConfig import send_message
@@ -289,7 +286,6 @@ from collections import Counter
 @shared_task(ignore_result=False, bind=True)
 def daily_reminder(self, *args, **kwargs):
     try:
-        # Check if there are any available parking spots and get available lots info
         available_lots = (
             Parking_Lots.query
             .filter(
@@ -305,10 +301,8 @@ def daily_reminder(self, *args, **kwargs):
                 'message': 'No available parking spots found'
             }
 
-        # Calculate total available spots
         total_available_spots = sum(lot.available_spots for lot in available_lots)
 
-        # Find users who have no reservations
         users_with_reservations = db.session.query(Reservation.user_id).distinct().subquery()
 
         users_without_reservations = (
@@ -318,7 +312,6 @@ def daily_reminder(self, *args, **kwargs):
             .all()
         )
 
-        # Convert to list of dictionaries and send emails
         users_data = []
         subject = "Daily Parking Reminder - Available Spots!"
 
@@ -333,7 +326,6 @@ def daily_reminder(self, *args, **kwargs):
                 'pin_code': user.pin_code
             }
 
-            # Create email content with available slots info
             email_address = f'{name_to_email(user.name)}@parkeasy.com'
             content_body = f"""Hello {user.name}, this is your daily reminder to make a reservation.
             Current Available Parking:
@@ -363,7 +355,7 @@ def daily_reminder(self, *args, **kwargs):
             'data': []
         }
 
-# ==================================================Monthly Performance Report
+# ==================================================Monthly Performance Report======================================================================
 @shared_task(ignore_result=False, bind=True)
 def monthly_performance_report(self, subject):
     try:

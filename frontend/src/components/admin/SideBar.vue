@@ -9,6 +9,9 @@
           <router-link class="nav-link text-white" to="/admin/user_view">Users</router-link>
         </li>
         <li class="nav-item">
+          <router-link class="nav-link text-white" to="/admin/parking_record">Parking Record</router-link>
+        </li>
+        <li class="nav-item">
           <router-link class="nav-link text-white" to="/admin/summary">Summary</router-link>
         </li>
       </ul>

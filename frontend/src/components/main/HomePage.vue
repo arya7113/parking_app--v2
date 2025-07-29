@@ -16,6 +16,10 @@
     components: {
       Navbar,
     },
+    mounted() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    },
   };
   </script>
 

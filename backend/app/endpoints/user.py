@@ -1,6 +1,9 @@
+import base64
 from datetime import datetime
+import io
 from flask import current_app as app, jsonify, request, abort
 from flask_jwt_extended import get_jwt_identity
+from matplotlib import pyplot as plt
 from app.models.model import *
 from app.utils.api_response import ApiResponse
 from app.dal.access import *
@@ -151,4 +154,66 @@ def confirm_release_spot(reservation_id):
     db.session.commit()
     cache.clear()
     return jsonify(ApiResponse.success(message="Spot released successfully!").to_dict()), ApiResponse.STATUS_SUCCESS    
+
+
+@app.route('/api/user/summary', methods=['GET'])
+@role_required('user')
+@cache.cached(timeout=300)
+def user_summary():
+    user_id = current_user.id
+    reservations = Reservation.query.filter_by(user_id=user_id, status='completed').all()
+    user = User.query.get_or_404(user_id)
+
+    spending_data = {}
+    count_data = {}
+
+    for r in reservations:
+        if r.spot and r.spot.parking_lot:
+            lot_name = r.spot.parking_lot.location_name
+            spending_data[lot_name] = spending_data.get(lot_name, 0.0) + r.total_amount
+            count_data[lot_name] = count_data.get(lot_name, 0) + 1
+
+
+    pie_chart = None
+    bar_chart = None
+
+    if spending_data:
+        # Pie Chart for spending
+        pie_labels = list(spending_data.keys())
+        pie_values = list(spending_data.values())
+        fig1, ax1 = plt.subplots()
+        ax1.pie(pie_values, labels=pie_labels, autopct='%1.1f%%', startangle=90)
+        ax1.axis('equal')
+        pie_io = io.BytesIO()
+        plt.savefig(pie_io, format='png')
+        pie_io.seek(0)
+        pie_chart = base64.b64encode(pie_io.read()).decode('utf8')
+        plt.close(fig1)
+
+    if count_data:
+        # Bar Chart for reservation count
+        bar_labels = list(count_data.keys())
+        bar_values = list(count_data.values())
+        fig2, ax2 = plt.subplots()
+        ax2.bar(bar_labels, bar_values, color='skyblue')
+        ax2.set_xlabel('Parking Lot')
+        ax2.set_ylabel('Reservations')
+        bar_io = io.BytesIO()
+        plt.savefig(bar_io, format='png')
+        bar_io.seek(0)
+        bar_chart = base64.b64encode(bar_io.read()).decode('utf8')
+        plt.close(fig2)
+
+    
+
+    return jsonify({
+        'success': True,
+        'data': {
+        'pie_chart': pie_chart,
+        'bar_chart': bar_chart,
+        'username': user.username,
+    }
+    })
+    
+
     

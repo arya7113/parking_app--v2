@@ -11,6 +11,9 @@ import UserView from '@/components/admin/UserView.vue';
 import UserDashboard from '@/components/user/Dashboard.vue';
 import BookSpot from '@/components/user/BookSpot.vue';
 import ReleaseSpot from '@/components/user/ReleaseSpot.vue';
+import AdminSummary from '@/components/admin/Summary.vue';
+import UserSummary from '@/components/user/Summary.vue';
+import AdminParkingRecord from '@/components/admin/ParkingRecords.vue';
 
 
 
@@ -27,6 +30,10 @@ const routes = [
     {path: '/user/dashboard',name: 'user-dashboard', component: UserDashboard },
     {path: '/user/book_spot/:id',name: 'book-spot', component: BookSpot },
     {path: '/user/release_spot/:id',name: 'release-spot', component: ReleaseSpot },
+    {path: '/admin/summary',name: 'admin-summary', component: AdminSummary },
+    {path: '/user/summary',name: 'user-summary', component: UserSummary },
+    {path: '/admin/parking_record',name: 'admin-parking-record', component: AdminParkingRecord },
+
 ];
 
 

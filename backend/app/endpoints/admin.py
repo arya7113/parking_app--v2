@@ -1,4 +1,7 @@
+import base64
+import io
 from flask import current_app as app, jsonify, request, abort
+from matplotlib import pyplot as plt
 from app.models.model import *
 from app.utils.api_response import ApiResponse
 from app.dal.access import *
@@ -250,6 +253,82 @@ def get_users():
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
 
+@app.route('/api/admin/summary', methods=['GET'])
+@role_required('admin')
+@cache.cached(timeout=300)
+def api_admin_summary():
+    available = Parking_Spot.query.filter_by(status='available').count()
+    occupied = Parking_Spot.query.filter_by(status='occupied').count()
+    total = available + occupied
+
+    bar_chart = None
+    if total > 0:
+        fig1, ax1 = plt.subplots()
+        ax1.bar(['Available', 'Occupied'], [available, occupied], color=['green', 'red'])
+        ax1.set_ylabel('Spots')
+        io_bar = io.BytesIO()
+        plt.savefig(io_bar, format='png')
+        io_bar.seek(0)
+        bar_chart = base64.b64encode(io_bar.read()).decode('utf8')
+        plt.close(fig1)
+
+    # Pie chart
+    lots = Parking_Lots.query.all()
+    revenue_data = {}
+    for lot in lots:
+        reservations = Reservation.query.join(Parking_Spot).filter(
+            Parking_Spot.lot_id == lot.id,
+            Reservation.status == 'completed'
+        ).all()
+        total_amount = sum(r.total_amount for r in reservations)
+        if total_amount > 0:
+            revenue_data[lot.location_name] = total_amount
+
+    pie_chart = None
+    if revenue_data:
+        fig2, ax2 = plt.subplots()
+        ax2.pie(revenue_data.values(), labels=revenue_data.keys(), autopct='%1.1f%%', startangle=90)
+        ax2.axis('equal')
+        io_pie = io.BytesIO()
+        plt.savefig(io_pie, format='png')
+        io_pie.seek(0)
+        pie_chart = base64.b64encode(io_pie.read()).decode('utf8')
+        plt.close(fig2)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'available': available,
+            'occupied': occupied,
+            'bar_chart': bar_chart,
+            'pie_chart': pie_chart
+        }
+    })
+
+
+@app.route('/api/admin/parking_records', methods=['GET'])
+@role_required('admin')
+@cache.cached(timeout=300)
+def all_parking_records():
+    reservations = Reservation.query.order_by(Reservation.parking_in_time.desc()).all()
+    data = []
+
+    for res in reservations:
+        spot = res.spot
+        lot = spot.parking_lot if spot else None
+
+        data.append({
+            'id': res.id,
+            'username': res.user.username if res.user else 'Unknown User',
+            'vehicle_number': res.vehicle_number,
+            'lot': res.spot.parking_lot.location_name if res.spot and res.spot.parking_lot else 'Deleted Lot',
+            'spot_number': res.spot.spot_number if res.spot else 'Deleted Spot',
+            'check_in': res.parking_in_time.strftime('%Y-%m-%d %H:%M'),
+            'check_out': res.parking_out_time.strftime('%Y-%m-%d %H:%M') if res.parking_out_time else 'Ongoing',
+            'amount': f"₹{res.total_amount:.2f}" if res.total_amount is not None else 'N/A'
+        })
+
+    return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
 #================================================CSV EXPORT=================================================
 from app.endpoints.jobs.tasks import generate_csv
@@ -436,3 +515,4 @@ def name_to_email(name):
         return ""
     return re.sub(r'[^a-z0-9]+', '.', name.lower().strip()).strip('.')
 #=========================================================================
+

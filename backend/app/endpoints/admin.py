@@ -314,15 +314,23 @@ def all_parking_records():
     data = []
 
     for res in reservations:
-        spot = res.spot
-        lot = spot.parking_lot if spot else None
+        spot_number = 'Deleted Spot'
+        lot_name = 'Deleted Lot'
+
+        # Try to get the spot from the spot_id
+        if res.spot_id:
+            spot = Parking_Spot.query.get(res.spot_id)
+            if spot:
+                spot_number = spot.spot_number
+                if spot.parking_lot:
+                    lot_name = spot.parking_lot.location_name
 
         data.append({
             'id': res.id,
             'username': res.user.username if res.user else 'Unknown User',
             'vehicle_number': res.vehicle_number,
-            'lot': res.spot.parking_lot.location_name if res.spot and res.spot.parking_lot else 'Deleted Lot',
-            'spot_number': res.spot.spot_number if res.spot else 'Deleted Spot',
+            'lot': lot_name,
+            'spot_number': spot_number,
             'check_in': res.parking_in_time.strftime('%Y-%m-%d %H:%M'),
             'check_out': res.parking_out_time.strftime('%Y-%m-%d %H:%M') if res.parking_out_time else 'Ongoing',
             'amount': f"₹{res.total_amount:.2f}" if res.total_amount is not None else 'N/A'

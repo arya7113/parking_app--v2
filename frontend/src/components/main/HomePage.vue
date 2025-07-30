@@ -1,9 +1,10 @@
 <template>
     <Navbar />
     <div class="text-center">
+      
     <h1 class="display-4">Welcome to Easy Peasy ParkEasy</h1>
-    <router-link to="/register" class="btn btn-custom btn-lg mx-2">Register</router-link>
-    <router-link to="/login" class="btn btn-outline-secondary btn-lg mx-2">Login</router-link>
+    <router-link v-if= "!isLoggedIn" to="/register" class="btn btn-custom btn-lg mx-2">Register</router-link>
+    <router-link v-if= "!isLoggedIn" to="/login" class="btn btn-outline-secondary btn-lg mx-2">Login</router-link>
     </div>
     
   </template>

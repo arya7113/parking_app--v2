@@ -6,8 +6,9 @@
 
       <!-- Right: Nav Links -->
       <div class="d-flex align-items-center gap-3">
-        <router-link v-if="!isLoggedIn" class="nav-link text-light" to="/login">Login</router-link>
-        <router-link v-if="!isLoggedIn" class="nav-link text-light" to="/register">Register</router-link>
+        <router-link v-if="!isLoggedIn && $route.path !== '/login' && $route.path !== '/'" class="nav-link text-light" to="/login">Login</router-link>
+        
+        <router-link v-if="!isLoggedIn && $route.path !== '/register' && $route.path !== '/'" class="nav-link text-light" to="/register">Register</router-link>
 
         <button v-if="isLoggedIn" class="btn btn-outline-light btn-sm" @click="logout">Logout</button>
       </div>

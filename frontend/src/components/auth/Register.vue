@@ -1,4 +1,5 @@
 <template>
+  <Navbar />
     <div class="fullscreen-wrapper">
       <div class="register-container">
         <h2>Register</h2>
@@ -60,6 +61,7 @@ export default {
       },
     };
   },
+  
   methods: {
     async handleRegister() {
       this.loading = true;

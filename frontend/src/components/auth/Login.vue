@@ -1,5 +1,6 @@
 
 <template>
+  <Navbar />
   <div class="login-container">
     <h2>Login</h2>
     <form @submit.prevent="handleLogin">

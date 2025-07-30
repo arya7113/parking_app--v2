@@ -3,6 +3,7 @@
         <div class="card shadow-sm border border-dark h-100">
             <h3 class="text-center mb-5 fw-bold text-decoration-underline">Spot Details</h3>
             <div class="mb-3"><strong>Spot ID:</strong> {{ spot.id }}</div>
+            <div class="mb-3"><strong>Spot Number:</strong> {{ spot.spot_number }}</div>
             <div class="mb-3"><strong>Status:</strong> {{ spot.status }}</div>
 
             <div v-if="spot.status === 'available'">
@@ -90,4 +91,5 @@ export default {
   border-radius: 10px;
   background-color: #fff;
 }
+
 </style>

@@ -8,7 +8,7 @@
         <input type="text" class="form-control" :value="lot_id" disabled />
       </div>
       <div class="mb-3">
-        <label class="form-label">Spot Number</label>
+        <label class="form-label">Spot ID</label>
         <input type="text" class="form-control" :value="spot_id" disabled />
       </div>
       <div class="mb-3">
@@ -25,7 +25,7 @@
         <label class="form-label">Vehicle Number</label>
         <input v-model="vehicle_number" class="form-control" required />
       </div>
-
+      
       <div class="d-flex justify-content-between align-items-center mt-4">
         <button type="button" @click="cancelBooking" class="btn btn-secondary">Cancel</button>
         <button type="submit" class="btn btn-warning">Submit</button>

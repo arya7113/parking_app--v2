@@ -11,6 +11,8 @@
                     <th scope="col">Location</th>
                     <th scope="col">Vehicle No</th>
                     <th scope="col">Parked At</th>
+                    <th scope="col">Parked Out At</th>
+                    <th scope="col">Amount Paid</th>
                     <th scope="col">Action</th>
                 </tr>
             </thead>
@@ -20,6 +22,8 @@
                     <td>{{ r.lot_location || 'N/A' }}</td>
                     <td>{{ r.vehicle_number }}</td>
                     <td>{{ formatDateTime(r.parking_in_time) }}</td>
+                    <td>{{ formatDateTime(r.parking_out_time) || 'N/A' }}</td>
+                    <td>{{ r.total_amount || '0.00' }}</td>
                     <td>
                         <button
                             v-if="r.status === 'active'"
@@ -53,6 +57,7 @@
                 </tr>
             </thead>
             <tbody>
+              
                 <tr v-for="lot in lots" :key="lot.id">
                     <td>{{ lot.id }}</td>
                     <td>{{ lot.location_name }}</td>

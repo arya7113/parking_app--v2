@@ -6,7 +6,7 @@ cd backend || exit
 python3 -m venv env
 source env/bin/activate
 pip install -r requirements.txt
-python3 server.py install
+python3 server.py
 deactivate
 
 echo "✅ Backend setup complete."

@@ -79,7 +79,7 @@ export default {
          if (user.role === 'admin') {
             this.$router.push('/admin/dashboard');
           } else {
-            this.$router.push('user/dashboard');
+            this.$router.push('/user/dashboard');
           }
         }, 1000);
       } catch (err) {

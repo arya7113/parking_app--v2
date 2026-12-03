@@ -22,6 +22,13 @@ def create_lot():
 
     if not all([location_name, address, pin_code, total_spots, price_per_hour]):
         return jsonify(ApiResponse.error('Missing required fields', ApiResponse.STATUS_BAD_REQUEST).to_dict()), ApiResponse.STATUS_BAD_REQUEST
+    try:
+        total_spots = int(total_spots)
+        price_per_hour = float(price_per_hour)
+    except (TypeError, ValueError):
+        return jsonify(ApiResponse.error('Total spots and price must be numbers', ApiResponse.STATUS_BAD_REQUEST).to_dict()), ApiResponse.STATUS_BAD_REQUEST
+    if total_spots <= 0 or price_per_hour < 0:
+        return jsonify(ApiResponse.error('Total spots must be positive and price non-negative', ApiResponse.STATUS_BAD_REQUEST).to_dict()), ApiResponse.STATUS_BAD_REQUEST
     
     if Parking_Lots.query.filter_by(location_name=location_name).first():
         return jsonify(ApiResponse.error('Parking lot with this location name already exists', ApiResponse.STATUS_CONFLICT).to_dict()), ApiResponse.STATUS_CONFLICT
@@ -37,8 +44,7 @@ def create_lot():
         )
         
         db.session.add(new_lot)
-        db.session.commit()
-        cache.clear()
+        db.session.flush()
 
         for i in range(1, total_spots + 1):
             spot = Parking_Spot(
@@ -94,6 +100,8 @@ def edit_lot(lot_id):
     try:
         old_total_spots = lot.total_spots
         new_total_spots = int(data['total_spots'])
+        if new_total_spots <= 0:
+            return jsonify(ApiResponse.error("Total spots must be positive.", ApiResponse.STATUS_BAD_REQUEST).to_dict()), ApiResponse.STATUS_BAD_REQUEST
 
         # Update basic fields
         lot.location_name = data['location_name']
@@ -106,7 +114,8 @@ def edit_lot(lot_id):
         if new_total_spots < old_total_spots:
             occupied_count = Parking_Spot.query.filter_by(lot_id=lot.id, status='occupied').count()
             if occupied_count > new_total_spots:
-                return jsonify(ApiResponse.error("Cannot reduce total spots below number of occupied spots.").to_dict()), ApiResponse.STATUS_CONFLICT
+                db.session.rollback()
+                return jsonify(ApiResponse.error("Cannot reduce total spots below number of occupied spots.", ApiResponse.STATUS_CONFLICT).to_dict()), ApiResponse.STATUS_CONFLICT
 
             # Remove excess available spots
             excess = old_total_spots - new_total_spots
@@ -120,12 +129,17 @@ def edit_lot(lot_id):
             for spot in available_spots:
                 db.session.delete(spot)
         elif new_total_spots > old_total_spots:
-            # Add new spots
-            current_spot_count = Parking_Spot.query.filter_by(lot_id=lot.id).count()
-            for i in range(current_spot_count + 1, new_total_spots + 1):
+            # Add new spots, numbered after the highest existing one
+            existing = {s.spot_number for s in Parking_Spot.query.filter_by(lot_id=lot.id).all()}
+            prefix = lot.location_name[:3].upper()
+            n = 1
+            for _ in range(new_total_spots - len(existing)):
+                while f"{prefix}-{n}" in existing:
+                    n += 1
+                existing.add(f"{prefix}-{n}")
                 new_spot = Parking_Spot(
                     lot_id=lot.id,
-                    spot_number=str(i),
+                    spot_number=f"{prefix}-{n}",
                     status='available'
                 )
                 db.session.add(new_spot)
@@ -135,11 +149,11 @@ def edit_lot(lot_id):
 
         db.session.commit()
         cache.clear()
-        return jsonify(ApiResponse.success("Parking lot updated successfully.").to_dict()), ApiResponse.STATUS_SUCCESS
+        return jsonify(ApiResponse.success(message="Parking lot updated successfully.").to_dict()), ApiResponse.STATUS_SUCCESS
 
     except Exception as e:
         db.session.rollback()
-        return jsonify(ApiResponse.error(f"Error while updating: {str(e)}").to_dict()), ApiResponse.STATUS_INTERNAL_ERROR
+        return jsonify(ApiResponse.error(f"Error while updating: {str(e)}", ApiResponse.STATUS_INTERNAL_ERROR).to_dict()), ApiResponse.STATUS_INTERNAL_ERROR
        
 
     
@@ -156,7 +170,7 @@ def get_lot_by_id(lot_id):
         'total_spots': lot.total_spots,
         'available_spots': lot.available_spots,
         'price_per_hour': lot.price_per_hour,
-        'is_active': True
+        'is_active': lot.is_active
     }
     return jsonify(ApiResponse.success(data={'lot': lot_data}).to_dict()), ApiResponse.STATUS_SUCCESS
 
@@ -169,6 +183,10 @@ def delete_lot(lot_id):
     if occupied_spots > 0:
         return jsonify(ApiResponse.error('Cannot delete lot with occupied spots', ApiResponse.STATUS_CONFLICT).to_dict()), ApiResponse.STATUS_CONFLICT
     
+    spot_ids = [s.id for s in Parking_Spot.query.filter_by(lot_id=lot_id).all()]
+    if spot_ids:
+        # Keep the history but detach it from the spots being removed.
+        Reservation.query.filter(Reservation.spot_id.in_(spot_ids)).update({Reservation.spot_id: None}, synchronize_session=False)
     Parking_Spot.query.filter_by(lot_id=lot_id).delete()
     db.session.delete(lot)
     db.session.commit()
@@ -352,14 +370,23 @@ def get_user_init():
     }), 202
 
 @app.route('/api/admin/downloadUsers', methods=['GET'])
+@role_required('admin')
 def download_users_export():
-    task_id = request.args.get('taskId')
-    print(f"Task ID: {task_id}")
-    task = AsyncResult(task_id)
+    from app.endpoints.jobs.tasks import csv_folder_path, CSV_FILENAME
+    import os
+    if app.extensions['celery'].conf.task_always_eager:
+        # No broker: the task already ran inline in getUserInit.
+        filepath = os.path.join(csv_folder_path, CSV_FILENAME)
+        if os.path.isfile(filepath):
+            return send_file(filepath, as_attachment=True, download_name='users.csv')
+        return jsonify({'error': 'File not found'}), 404
 
-    if task.ready():
-        return send_file(task.result ) ,200
-    return jsonify({'error': 'File not found'}), 404
+    task = AsyncResult(request.args.get('taskId'))
+    if not task.ready():
+        return jsonify({'status': 'pending'}), 202
+    if task.successful() and task.result:
+        return send_file(task.result, as_attachment=True, download_name='users.csv')
+    return jsonify({'error': 'Export failed'}), 500
 
 
 # ================================================JOB TASKS=================================================

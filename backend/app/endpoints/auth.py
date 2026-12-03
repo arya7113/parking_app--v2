@@ -32,7 +32,7 @@ def register():
             phone_number=data['phone_number'],
             address=data['address'],
             pin_code=data['pin_code'],
-            role=data.get('role', 'user'),
+            role='user',
             created_at=datetime.now()
         )
 

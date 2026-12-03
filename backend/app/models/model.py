@@ -9,7 +9,7 @@ class User(db.Model):
     email = db.Column(db.String(30),unique=True,nullable=False)
     password = db.Column(db.String(255),nullable=False)
     name = db.Column(db.String(50),nullable=False)
-    phone_number = db.Column(db.Integer(), nullable=False)
+    phone_number = db.Column(db.BigInteger(), nullable=False)
     address = db.Column(db.String(100), nullable=False)
     pin_code = db.Column(db.String(10), nullable=False)
     created_at = db.Column(db.DateTime(), default=db.func.current_timestamp(), nullable=False)

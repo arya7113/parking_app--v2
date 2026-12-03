@@ -7,7 +7,7 @@
                 <button
                     class="btn btn-success"
                     @click="exportToCSV"
-                    :disabled="loading || submitting "
+                    :disabled="exporting"
                     title="Export all users to CSV"
                 >
                     <i class="bi bi-download"></i>
@@ -41,6 +41,7 @@
                 </tbody>
             </table>
         </div>
+        <div v-else-if="loaded" class="text-center mt-4 text-muted">No registered users yet.</div>
         <div v-else class="text-center mt-4">
             <div class="spinner-border text-primary" role="status"></div>
             <p class="mt-3">Loading users...</p>
@@ -61,6 +62,8 @@ export default {
     data() {
         return {
             users: [],
+            loaded: false,
+            exporting: false,
         };
     },
     mounted() {
@@ -82,42 +85,41 @@ export default {
                 .catch((err) => {
                     console.error('Failed to fetch users:', err);
                     alert('Error fetching users. Please check your connection or login again.');
-                }); 
+                })
+                .finally(() => { this.loaded = true; });
         },
         async exportToCSV() {
+            const headers = { Authorization: 'Bearer ' + localStorage.getItem('token') };
+            this.exporting = true;
             try {
-                const headers = {
-                    Authorization: 'Bearer ' + localStorage.getItem('token')
+                // Step 1: start the export task
+                const init = await axios.get(`${API_BASE_URL}/admin/getUserInit`, { headers });
+                const taskId = init.data.taskId;
+
+                // Step 2: poll until the CSV is ready, then download it with the auth header
+                for (let attempt = 0; attempt < 15; attempt++) {
+                    const res = await axios.get(`${API_BASE_URL}/admin/downloadUsers`, {
+                        headers,
+                        params: { taskId },
+                        responseType: 'blob',
+                    });
+                    if (res.status === 200) {
+                        const url = URL.createObjectURL(res.data);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = 'users.csv';
+                        link.click();
+                        URL.revokeObjectURL(url);
+                        return;
+                    }
+                    await new Promise((r) => setTimeout(r, 1000));
                 }
-
-                // Step 1: Start CSV export task
-                const getUserInit = await fetch(`${API_BASE_URL}/admin/getUserInit`, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...headers
-                }
-                });
-
-                if (!getUserInit.ok) {
-                const errorData = await getUserInit.json();
-                throw new Error(errorData.error || 'Failed to start CSV export task.');
-                }
-
-                const { taskId } = await getUserInit.json();
-                console.log("taskId",taskId)
-                const result = setInterval(async ()=>{
-                    const downloadUrl = `${API_BASE_URL}/admin/dusersownloadUsers?taskId=${taskId}`;
-                    await fetch(downloadUrl)
-
-                    window.location.href =  `${API_BASE_URL}/admin/downloadUsers?taskId=${taskId}`;
-
-                    clearInterval(result);
-                },2000)
+                throw new Error('Export timed out.');
             } catch (err) {
                 console.error('Export error:', err);
-                error.value = err.message || 'Export failed.';
-                setTimeout(() => { error.value = ''; }, 3000);
+                alert(err.message || 'Export failed.');
+            } finally {
+                this.exporting = false;
             }
         }
     },

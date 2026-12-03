@@ -29,7 +29,7 @@ def get_lots():
 
 @app.route('/api/user/reservation', methods=['GET'])
 @role_required('user')
-@cache.cached(timeout=300)
+@cache.cached(timeout=300, make_cache_key=user_cache_key)
 def user_reservation():
     username= get_jwt_identity()
     user_id = User.query.filter_by(username=username).first().id
@@ -58,16 +58,16 @@ def user_reservation():
 @app.route('/api/user/book_spot/<int:lot_id>', methods=['POST'])
 @role_required('user')
 def book_spot(lot_id):
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
+    user_id = current_user.id
 
-    username = get_jwt_identity()
-    user_id = User.query.filter_by(username=username).first().id
-
-    vehicle_number = data.get('vehicle_number')
+    vehicle_number = (data.get('vehicle_number') or '').strip()
     if not vehicle_number:
         return jsonify(ApiResponse.error('Vehicle number is required', ApiResponse.STATUS_BAD_REQUEST).to_dict()), ApiResponse.STATUS_BAD_REQUEST
 
     lot = Parking_Lots.query.get_or_404(lot_id)
+    if not lot.is_active:
+        return jsonify(ApiResponse.error('This parking lot is not accepting bookings', ApiResponse.STATUS_CONFLICT).to_dict()), ApiResponse.STATUS_CONFLICT
     spot = Parking_Spot.query.filter_by(lot_id=lot_id, status='available').first()
 
     if not spot:
@@ -81,20 +81,18 @@ def book_spot(lot_id):
                               total_amount=0.0,
                               status='active'
                             )
+    spot.status = 'occupied'
+    lot.available_spots -= 1
+    db.session.add(reservation)
+    db.session.commit()
+    cache.clear()
+
     data = {"id": reservation.id,
     "user_id": reservation.user_id,
     "spot_id": reservation.spot_id,
     "vehicle_number": reservation.vehicle_number,
     "parking_in_time": reservation.parking_in_time.isoformat(),
     "status": reservation.status}
-
-
-    spot.status = 'occupied'
-    lot.available_spots -= 1
-
-    db.session.add_all([reservation, spot, lot])
-    db.session.commit()
-    cache.clear()
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
 @app.route('/api/user/get_spots/<int:lot_id>', methods=['GET'])
@@ -109,13 +107,19 @@ def get_spots(lot_id):
     } for spot in lot.spots]
     return jsonify(ApiResponse.success(data=data).to_dict()), ApiResponse.STATUS_SUCCESS
 
+def _own_reservation_or_404(reservation_id):
+    reservation = Reservation.query.get_or_404(reservation_id)
+    if reservation.user_id != current_user.id:
+        abort(404)
+    return reservation
+
+
 @app.route('/api/user/release_spot/<int:reservation_id>', methods=['GET'])
 @role_required('user')
-@cache.cached(timeout=300)
 def get_release_spot_info(reservation_id):
-    reservation = Reservation.query.get_or_404(reservation_id)
+    reservation = _own_reservation_or_404(reservation_id)
 
-    if reservation.status == 'completed':
+    if reservation.status != 'active' or not reservation.spot:
         return jsonify(ApiResponse.error('Spot already released', ApiResponse.STATUS_CONFLICT).to_dict()), ApiResponse.STATUS_CONFLICT
     
     reservation.parking_out_time = datetime.now()
@@ -136,9 +140,9 @@ def get_release_spot_info(reservation_id):
 @app.route('/api/user/release_spot/<int:reservation_id>', methods=['POST'])
 @role_required('user')
 def confirm_release_spot(reservation_id):
-    reservation = Reservation.query.get_or_404(reservation_id)
+    reservation = _own_reservation_or_404(reservation_id)
 
-    if reservation.status == 'completed':
+    if reservation.status != 'active' or not reservation.spot:
         return jsonify(ApiResponse.error('Spot already released', ApiResponse.STATUS_CONFLICT).to_dict()), ApiResponse.STATUS_CONFLICT
     
     reservation.status = 'completed'
@@ -158,7 +162,7 @@ def confirm_release_spot(reservation_id):
 
 @app.route('/api/user/summary', methods=['GET'])
 @role_required('user')
-@cache.cached(timeout=300)
+@cache.cached(timeout=300, make_cache_key=user_cache_key)
 def user_summary():
     user_id = current_user.id
     reservations = Reservation.query.filter_by(user_id=user_id, status='completed').all()
@@ -177,6 +181,7 @@ def user_summary():
     pie_chart = None
     bar_chart = None
 
+    spending_data = {k: v for k, v in spending_data.items() if v > 0}
     if spending_data:
         # Pie Chart for spending
         pie_labels = list(spending_data.keys())

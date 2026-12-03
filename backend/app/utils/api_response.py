@@ -2,8 +2,11 @@ class ApiResponse:
     STATUS_SUCCESS = 200
     STATUS_BAD_REQUEST = 400
     STATUS_UNAUTHORIZED = 401
+    STATUS_FORBIDDEN = 403
+    STATUS_NOT_FOUND = 404
     STATUS_CONFLICT = 409
     STATUS_SERVER_ERROR = 500
+    STATUS_INTERNAL_ERROR = 500
 
     def __init__(self, success=True, message='', data=None, status_code=200):
         self.success = success

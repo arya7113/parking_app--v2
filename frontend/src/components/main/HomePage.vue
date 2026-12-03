@@ -2,139 +2,127 @@
   <Navbar />
   <div class="landing">
 
-    <!-- What this is -->
+    <!-- Hero -->
     <section class="hero row g-4 align-items-center">
       <div class="col-lg-7">
-        <h1 class="hero-title">Book a parking spot.<br />Pay only for the hours you park.</h1>
+        <h1 class="hero-title">Reserve a parking spot in seconds.<br />Pay only for the time you park.</h1>
         <p class="hero-text">
-          ParkEasy is a parking lot booking app with two sides. <strong>Admins</strong> set up lots and
-          watch every spot fill up. <strong>Drivers</strong> pick a lot, get the first free spot, and are
-          charged by the hour when they leave.
+          See which lots have space right now, book a spot with your vehicle number, and release it
+          when you drive out. You're billed by the hour, with no passes and nothing to pay upfront.
         </p>
         <div class="d-flex flex-wrap gap-2">
-          <router-link to="/register" class="btn btn-custom">Create an account</router-link>
-          <router-link to="/login" class="btn btn-outline-custom">Log in</router-link>
+          <router-link to="/register" class="btn btn-custom btn-lg">Get started</router-link>
+          <router-link to="/login" class="btn btn-outline-custom btn-lg">Log in</router-link>
         </div>
       </div>
 
       <div class="col-lg-5">
-        <div class="demo-box">
-          <h2 class="h6 fw-bold mb-1">Try it without signing up</h2>
-          <p class="small text-muted mb-3">One click logs you in with a demo account.</p>
-
-          <button class="btn btn-custom w-100 mb-2 text-start" :disabled="!!loggingIn" @click="demoLogin('demo', 'demo123')">
-            <i class="bi bi-car-front me-2"></i>{{ loggingIn === 'demo' ? 'Logging in…' : 'Open as a driver' }}
-            <span class="creds">demo / demo123</span>
-          </button>
-          <button class="btn btn-outline-custom w-100 text-start" :disabled="!!loggingIn" @click="demoLogin('admin', 'admin123')">
-            <i class="bi bi-building-gear me-2"></i>{{ loggingIn === 'admin' ? 'Logging in…' : 'Open as an admin' }}
-            <span class="creds">admin / admin123</span>
-          </button>
-
-          <p v-if="demoError" class="small text-danger mt-2 mb-0">{{ demoError }}</p>
-          <p class="small text-muted mt-3 mb-0">Demo data resets whenever the server restarts.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Live lots -->
-    <section class="block">
-      <div class="d-flex flex-wrap justify-content-between align-items-end mb-3 gap-2">
-        <div>
-          <h2 class="section-title">Lots right now</h2>
-          <p class="text-muted mb-0">
-            Live from the database. Book a spot as the demo driver and you'll see it turn red here.
-          </p>
-        </div>
-        <div class="legend small">
-          <span><span class="spot available mini">A</span> Available</span>
-          <span><span class="spot occupied mini">O</span> Occupied</span>
-        </div>
-      </div>
-
-      <p v-if="lotsState === 'loading'" class="text-muted">Loading lots…</p>
-      <p v-else-if="lotsState === 'error'" class="text-muted">Couldn't load lots. The server may be waking up, so try refreshing in a minute.</p>
-      <p v-else-if="!lots.length" class="text-muted">No parking lots yet. Log in as the admin to add one.</p>
-
-      <div v-else class="row g-3">
-        <div v-for="lot in lots" :key="lot.id" class="col-md-6 col-xl-4">
-          <div class="lot-card h-100">
-            <div class="lot-name">{{ lot.location_name }}</div>
-            <div class="d-flex justify-content-between small text-muted mb-2">
-              <span>{{ lot.address }}</span>
-              <span class="text-nowrap ms-2">₹{{ lot.price_per_hour }}/hr</span>
-            </div>
-            <div class="d-flex flex-wrap gap-1 mb-2">
-              <span v-for="(status, i) in lot.spots.slice(0, MAX_SPOTS)" :key="i" class="spot" :class="status">
-                {{ status[0].toUpperCase() }}
-              </span>
-              <span v-if="lot.spots.length > MAX_SPOTS" class="small text-muted align-self-center ms-1">
-                +{{ lot.spots.length - MAX_SPOTS }} more
-              </span>
-            </div>
-            <div class="small fw-semibold" :class="lot.available_spots ? 'text-success' : 'text-danger'">
-              {{ lot.available_spots }} of {{ lot.total_spots }} free
-            </div>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="fw-bold">Available now</span>
+            <span class="live"><span class="dot"></span>Live</span>
           </div>
+
+          <p v-if="lotsState === 'loading'" class="panel-msg">Loading lots…</p>
+          <p v-else-if="lotsState === 'error'" class="panel-msg">Availability couldn't be loaded. Please refresh the page.</p>
+          <p v-else-if="!lots.length" class="panel-msg">No parking lots are open right now.</p>
+
+          <ul v-else class="lot-list">
+            <li v-for="lot in lots" :key="lot.id">
+              <div>
+                <div class="fw-semibold">{{ lot.location_name }}</div>
+                <div class="small text-muted">{{ lot.address }}</div>
+              </div>
+              <div class="text-end">
+                <div class="small fw-semibold" :class="lot.available_spots ? 'text-success' : 'text-danger'">
+                  {{ lot.available_spots ? `${lot.available_spots} of ${lot.total_spots} free` : 'Full' }}
+                </div>
+                <div class="small text-muted">₹{{ lot.price_per_hour }}/hr</div>
+              </div>
+            </li>
+          </ul>
+
+          <router-link v-if="lots.length" to="/login" class="panel-foot">
+            Log in to book a spot <i class="bi bi-arrow-right"></i>
+          </router-link>
         </div>
       </div>
     </section>
 
     <!-- How it works -->
     <section class="block">
-      <h2 class="section-title mb-3">How it works</h2>
-      <div class="row g-4">
-        <div class="col-md-6">
-          <div class="side-card h-100">
-            <h3 class="side-title"><i class="bi bi-car-front me-2"></i>Driver</h3>
-            <ol class="steps">
-              <li>Register and log in.</li>
-              <li>Pick a lot from the list and enter your vehicle number. The first free spot is yours.</li>
-              <li>Release the spot when you leave. You pay for the time parked.</li>
-              <li>See your history and how much you've spent at each lot.</li>
-            </ol>
-            <div class="example small">
-              Parked 2 h 30 min at ₹40/hr → <strong>2.5 × ₹40 = ₹100.00</strong>
-            </div>
+      <h2 class="section-title">How it works</h2>
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
+          <div class="step">
+            <span class="step-num">1</span>
+            <h3 class="step-title">Choose a lot</h3>
+            <p>Compare locations, hourly rates and how many spots are free.</p>
           </div>
         </div>
-        <div class="col-md-6">
-          <div class="side-card h-100">
-            <h3 class="side-title"><i class="bi bi-building-gear me-2"></i>Admin</h3>
-            <ol class="steps">
-              <li>Create a lot with an address, a price per hour and a number of spots. The spots are created automatically.</li>
-              <li>Watch every spot's status, and open an occupied spot to see who parked there and when.</li>
-              <li>Edit or remove lots. Spots that are in use can't be deleted.</li>
-              <li>See occupancy and revenue charts, the full parking history, and the list of users, which you can export as CSV.</li>
-            </ol>
+        <div class="col-md-4">
+          <div class="step">
+            <span class="step-num">2</span>
+            <h3 class="step-title">Park</h3>
+            <p>Enter your vehicle number and a free spot in that lot is assigned to you.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="step">
+            <span class="step-num">3</span>
+            <h3 class="step-title">Pay when you leave</h3>
+            <p>Release the spot as you drive out. You pay for the exact time you were parked.</p>
+            <div class="example">2 h 30 min at ₹40/hr = <strong>₹100.00</strong></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Tech -->
+    <!-- For operators -->
     <section class="block">
-      <h2 class="section-title mb-3">How it's built</h2>
-      <dl class="tech row mb-3">
-        <dt class="col-sm-3">Frontend</dt>
-        <dd class="col-sm-9">Vue 3, Vue Router, Vite, Bootstrap</dd>
-        <dt class="col-sm-3">Backend</dt>
-        <dd class="col-sm-9">Flask REST API, SQLAlchemy, SQLite</dd>
-        <dt class="col-sm-3">Auth</dt>
-        <dd class="col-sm-9">JWT tokens, with role checks on every admin and driver endpoint</dd>
-        <dt class="col-sm-3">Caching</dt>
-        <dd class="col-sm-9">Redis, cleared whenever a booking or lot changes</dd>
-        <dt class="col-sm-3">Background jobs</dt>
-        <dd class="col-sm-9">Celery: CSV export, plus daily reminder and monthly report emails on a schedule (Celery Beat)</dd>
-        <dt class="col-sm-3">Charts</dt>
-        <dd class="col-sm-9">Matplotlib, drawn on the server</dd>
-        <dt class="col-sm-3">Deployment</dt>
-        <dd class="col-sm-9">Docker, gunicorn, Render</dd>
-      </dl>
-      <a href="https://github.com/arya7113/parking_app--v2" target="_blank" rel="noopener" class="btn btn-outline-custom btn-sm">
-        <i class="bi bi-github me-1"></i>Source on GitHub
-      </a>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <p class="eyebrow">For parking lot operators</p>
+          <h2 class="section-title">Run every lot from one dashboard</h2>
+          <ul class="features">
+            <li><i class="bi bi-plus-square"></i>Add a lot with its address, rate and capacity. The spots are created for you.</li>
+            <li><i class="bi bi-grid-3x3-gap"></i>See every spot's status as it changes, and who is parked in each one.</li>
+            <li><i class="bi bi-bar-chart"></i>Track occupancy and revenue per lot with built-in reports.</li>
+            <li><i class="bi bi-file-earmark-arrow-down"></i>Browse the full parking history and export your customer list as CSV.</li>
+          </ul>
+          <router-link to="/login" class="btn btn-outline-custom">Operator login</router-link>
+        </div>
+
+        <div class="col-lg-6">
+          <div v-if="previewLot" class="preview">
+            <div class="preview-head">
+              <span class="fw-bold">{{ previewLot.location_name }}</span>
+              <span class="small text-muted">
+                {{ previewLot.total_spots - previewLot.available_spots }} of {{ previewLot.total_spots }} occupied
+              </span>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              <span v-for="(status, i) in previewLot.spots.slice(0, 40)" :key="i" class="spot" :class="status">
+                {{ status[0].toUpperCase() }}
+              </span>
+            </div>
+            <div class="legend small mt-3">
+              <span><span class="spot available mini">A</span>Available</span>
+              <span><span class="spot occupied mini">O</span>Occupied</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
+
+    <footer class="foot">
+      <span>© {{ year }} ParkEasy</span>
+      <span>
+        <router-link to="/login">Log in</router-link>
+        <span class="mx-2">·</span>
+        <router-link to="/register">Sign up</router-link>
+      </span>
+    </footer>
   </div>
 </template>
 
@@ -151,10 +139,17 @@ export default {
     return {
       lots: [],
       lotsState: 'loading',
-      loggingIn: null,
-      demoError: '',
-      MAX_SPOTS: 40,
+      year: new Date().getFullYear(),
     };
+  },
+  computed: {
+    // The busiest lot makes the most useful preview of the operator view.
+    previewLot() {
+      if (!this.lots.length) return null;
+      return [...this.lots].sort(
+        (a, b) => (b.total_spots - b.available_spots) - (a.total_spots - a.available_spots)
+      )[0];
+    },
   },
   mounted() {
     localStorage.removeItem('token');
@@ -171,24 +166,6 @@ export default {
         this.lotsState = 'ready';
       } catch {
         this.lotsState = 'error';
-      }
-    },
-    async demoLogin(username, password) {
-      this.loggingIn = username;
-      this.demoError = '';
-      try {
-        const res = await fetch(`${API_BASE_URL}/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password }),
-        });
-        const body = await res.json();
-        if (!res.ok || !body.success) throw new Error(body.message);
-        localStorage.setItem('token', body.data.token);
-        this.$router.push(body.data.user.role === 'admin' ? '/admin/dashboard' : '/user/dashboard');
-      } catch (err) {
-        this.demoError = err.message || 'Demo login failed. Try again in a moment.';
-        this.loggingIn = null;
       }
     },
   },
@@ -210,8 +187,7 @@ export default {
 }
 
 .hero {
-  padding: 1.5rem 0 2.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 1.5rem 0 3rem;
 }
 .hero-title {
   font-size: clamp(1.8rem, 3.5vw, 2.6rem);
@@ -222,8 +198,9 @@ export default {
 }
 .hero-text {
   font-size: 1.1rem;
-  max-width: 38rem;
-  margin-bottom: 1.5rem;
+  max-width: 36rem;
+  margin-bottom: 1.75rem;
+  color: #374151;
 }
 
 .btn-custom {
@@ -231,7 +208,7 @@ export default {
   border: 1px solid var(--navy);
   color: #fff;
 }
-.btn-custom:hover:not(:disabled) {
+.btn-custom:hover {
   background-color: var(--steel);
   border-color: var(--steel);
   color: #fff;
@@ -241,75 +218,174 @@ export default {
   border: 1px solid var(--navy);
   color: var(--navy);
 }
-.btn-outline-custom:hover:not(:disabled) {
+.btn-outline-custom:hover {
   background-color: var(--tile-bg);
   color: var(--navy);
 }
 
-.demo-box {
+/* Availability panel */
+.panel {
   border: 1px solid #d0d7e2;
-  border-radius: 8px;
-  padding: 1.25rem;
-  background: #f8fafc;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(12, 2, 71, 0.06);
+  overflow: hidden;
 }
-.creds {
-  float: right;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85em;
-  opacity: 0.8;
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1.1rem;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+}
+.live {
+  font-size: 0.8rem;
+  color: #198754;
+  font-weight: 600;
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #198754;
+  margin-right: 0.35rem;
+}
+.panel-msg {
+  padding: 1rem 1.1rem;
+  margin: 0;
+  color: #6b7280;
+}
+.lot-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.lot-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.1rem;
+  border-top: 1px solid #eef1f5;
+}
+.panel-foot {
+  display: block;
+  padding: 0.75rem 1.1rem;
+  border-top: 1px solid #eef1f5;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: none;
+}
+.panel-foot:hover {
+  background: #f8fafc;
+  color: var(--navy);
 }
 
+/* Sections */
 .block {
-  padding: 2.5rem 0 0.5rem;
+  padding: 3rem 0 1rem;
+  border-top: 1px solid #e5e7eb;
 }
 .section-title {
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   font-weight: 700;
   color: var(--navy);
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--steel);
+  margin-bottom: 0.4rem;
 }
 
-.legend {
-  display: flex;
-  gap: 1rem;
+.step {
+  height: 100%;
+  border: 1px solid #dee2e6;
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+.step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.step-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--steel);
+}
+.step p {
+  margin-bottom: 0.75rem;
   color: #4b5563;
 }
-
-.lot-card {
-  border: 1px solid #343a40;
-  border-radius: 6px;
-  padding: 1rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-.lot-name {
-  background-color: var(--tile-bg);
+.example {
+  background: var(--tile-bg);
   color: var(--tile-text);
-  border: 1px solid #dee2e6;
   border-radius: 6px;
-  font-weight: 700;
-  text-align: center;
-  padding: 0.4rem;
-  margin-bottom: 0.6rem;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.9rem;
 }
 
-/* Same look as the spot buttons on the admin dashboard, scaled down */
+.features {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 1.5rem;
+}
+.features li {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+  color: #374151;
+}
+.features i {
+  color: var(--steel);
+  font-size: 1.1rem;
+}
+
+/* Operator view preview, same look as the admin dashboard's spot buttons */
+.preview {
+  border: 1px solid #343a40;
+  border-radius: 8px;
+  padding: 1.25rem;
+  box-shadow: 0 4px 14px rgba(12, 2, 71, 0.06);
+}
+.preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+}
 .spot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border: 2px solid;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 .spot.mini {
   width: 20px;
   height: 20px;
   font-size: 0.65rem;
+  margin-right: 0.35rem;
   vertical-align: middle;
-  margin-right: 0.25rem;
 }
 .spot.available {
   border-color: #198754;
@@ -320,38 +396,25 @@ export default {
   color: #dc3545;
   background: #fdecee;
 }
-
-.side-card {
-  border: 1px solid #dee2e6;
-  border-radius: 8px;
-  padding: 1.25rem;
-}
-.side-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--steel);
-  margin-bottom: 0.75rem;
-}
-.steps {
-  padding-left: 1.2rem;
-  margin-bottom: 0.75rem;
-}
-.steps li {
-  margin-bottom: 0.4rem;
-}
-.example {
-  background: var(--tile-bg);
-  color: var(--tile-text);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
+.legend {
+  display: flex;
+  gap: 1.25rem;
+  color: #4b5563;
 }
 
-.tech dt {
-  font-weight: 600;
-  color: var(--steel);
+.foot {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e5e7eb;
+  font-size: 0.9rem;
+  color: #6b7280;
 }
-.tech dd {
-  margin-bottom: 0.5rem;
+.foot a {
+  color: var(--steel);
 }
 
 @media (max-width: 576px) {
